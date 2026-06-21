@@ -1,9 +1,45 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { youTubeId, type Notes } from "@/lib/types";
+import { fmtTime, videoAt, youTubeId, type Notes } from "@/lib/types";
+
+// Minimal shape of the YouTube IFrame API we touch — avoids pulling in @types/youtube.
+interface YTPlayer {
+  seekTo(seconds: number, allowSeekAhead: boolean): void;
+  playVideo(): void;
+  destroy(): void;
+}
+declare global {
+  interface Window {
+    YT?: { Player: new (el: string | HTMLElement, opts: unknown) => YTPlayer };
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}
+
+// Load the IFrame API once, lazily, and resolve when YT.Player is ready to use.
+let ytApi: Promise<void> | null = null;
+function loadYouTubeAPI(): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  if (window.YT?.Player) return Promise.resolve();
+  if (ytApi) return ytApi;
+  ytApi = new Promise((resolve) => {
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      prev?.();
+      resolve();
+    };
+    const tag = document.createElement("script");
+    tag.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(tag);
+  });
+  return ytApi;
+}
 
 const EXAMPLE = "https://www.youtube.com/watch?v=DTCyvo6cC54";
+// YouTube exposes four distinct frames per video via the thumbnail endpoint: three auto-stills
+// (~25/50/75% through) plus the poster. Cycle them — held long enough for the scanline to sweep
+// each one — so the scanner looks like it's actually scrubbing the video.
+const SCAN = ["1.jpg", "2.jpg", "3.jpg", "hqdefault.jpg"];
 const STAGES = [
   "booting gemini 2.5",
   "sampling frames · 1 fps",
@@ -27,18 +63,133 @@ export default function Home() {
   const [error, setError] = useState("");
   const [frame, setFrame] = useState(0);
   const [statusIdx, setStatusIdx] = useState(0);
+  const [scan, setScan] = useState(0);
+  const [mini, setMini] = useState(false);
 
   const rafRef = useRef<number | null>(null);
   const statusTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const scanTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const resultsRef = useRef<HTMLDivElement | null>(null);
+  const playerRef = useRef<YTPlayer | null>(null);
+  const playerHostRef = useRef<HTMLDivElement | null>(null);
+  const slotRef = useRef<HTMLDivElement | null>(null);
 
   const id = youTubeId(url);
+  const resultId = notes ? youTubeId(notes.source) : null;
+
+  // Build the embedded player once results land; tear it down on a new watch.
+  // The API replaces its target node with an iframe — give it a node React doesn't
+  // reconcile (appended imperatively) so unmount doesn't hit removeChild errors.
+  useEffect(() => {
+    const host = playerHostRef.current;
+    if (phase !== "done" || !resultId || !host) return;
+    let cancelled = false;
+    const mount = document.createElement("div");
+    mount.className = "h-full w-full";
+    host.appendChild(mount);
+    loadYouTubeAPI().then(() => {
+      if (cancelled || !window.YT) return;
+      playerRef.current = new window.YT.Player(mount, {
+        videoId: resultId,
+        width: "100%",
+        height: "100%",
+        playerVars: { rel: 0, modestbranding: 1, playsinline: 1 },
+      });
+    });
+    return () => {
+      cancelled = true;
+      try {
+        playerRef.current?.destroy();
+      } catch {
+        /* player may not have finished initializing */
+      }
+      playerRef.current = null;
+      try {
+        host.removeChild(mount);
+      } catch {
+        /* already replaced/removed by the API */
+      }
+    };
+  }, [phase, resultId]);
+
+  // Picture-in-picture docking: the player is a single fixed element that never remounts
+  // (so playback survives). While its inline slot is on screen it tracks the slot 1:1 — looks
+  // inline. We dock to the corner only once the slot has nearly scrolled off the TOP (trigger
+  // on slot.bottom, not slot.top) — otherwise the still-visible empty slot and the mini player
+  // would be on screen together. Hysteresis (ENTER/EXIT) stops flicker at the boundary.
+  useEffect(() => {
+    if (phase !== "done") return;
+    const slot = slotRef.current;
+    const host = playerHostRef.current;
+    if (!slot || !host) return;
+
+    const GAP = 16; // viewport top inset when docked
+    const ENTER = 96; // slot.bottom within this of the top → go mini (inline area nearly gone)
+    const EXIT = 168; // scrolling back, slot.bottom past this → return inline
+    const MINI_W = 360;
+    let docked = false;
+    let raf = 0;
+    let clearT: ReturnType<typeof setTimeout> | null = null;
+
+    const apply = () => {
+      raf = 0;
+      const r = slot.getBoundingClientRect();
+      const want = docked ? r.bottom < EXIT : r.bottom < ENTER;
+      if (want !== docked) {
+        docked = want;
+        setMini(docked);
+        // Only transition across the toggle; clear it after so inline tracking stays instant.
+        host.style.transition =
+          "top .42s cubic-bezier(.4,0,.2,1), left .42s cubic-bezier(.4,0,.2,1), width .42s cubic-bezier(.4,0,.2,1)";
+        if (clearT) clearTimeout(clearT);
+        clearT = setTimeout(() => (host.style.transition = "none"), 460);
+      }
+      if (docked) {
+        const w = Math.min(MINI_W, window.innerWidth - 32);
+        host.style.width = `${w}px`;
+        host.style.left = `${window.innerWidth - w - 20}px`;
+        host.style.top = `${GAP + 64}px`;
+      } else {
+        host.style.width = `${r.width}px`;
+        host.style.left = `${r.left}px`;
+        host.style.top = `${r.top}px`;
+      }
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(apply);
+    };
+
+    apply();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (raf) cancelAnimationFrame(raf);
+      if (clearT) clearTimeout(clearT);
+    };
+  }, [phase, resultId]);
+
+  // Seek the embedded player; if the API never loaded, fall back to opening the moment in a tab.
+  function seek(t: number) {
+    const p = playerRef.current;
+    if (p?.seekTo) {
+      p.seekTo(t, true);
+      p.playVideo();
+      // If the player is inline (not yet docked), bring it into view; when mini it's already visible.
+      if (!mini) slotRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else if (notes) {
+      window.open(videoAt(notes.source, t), "_blank", "noopener");
+    }
+  }
 
   function stopAnim() {
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     if (statusTimer.current) clearInterval(statusTimer.current);
+    if (scanTimer.current) clearInterval(scanTimer.current);
     rafRef.current = null;
     statusTimer.current = null;
+    scanTimer.current = null;
   }
   useEffect(() => stopAnim, []);
 
@@ -49,6 +200,7 @@ export default function Home() {
     setPhase("watching");
     setFrame(0);
     setStatusIdx(0);
+    setScan(0);
 
     // Ease the frame counter toward ~95% while the real (≈30s) call is in flight,
     // then snap to done when it resolves. tau controls how fast it approaches.
@@ -65,6 +217,9 @@ export default function Home() {
       () => setStatusIdx((i) => Math.min(i + 1, STAGES.length - 1)),
       2100,
     );
+    // Jump-cut through real frames of the video so the scanner looks like it's watching —
+    // slow enough that the scanline sweeps each frame before the cut.
+    scanTimer.current = setInterval(() => setScan((i) => (i + 1) % SCAN.length), 1500);
 
     try {
       const res = await fetch("/api/watch", {
@@ -72,8 +227,19 @@ export default function Home() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || "Something went wrong.");
+      // The host may answer with an HTML error page (504 timeout, crash) instead of our
+      // JSON — only parse when it's actually JSON so we surface a real message, not a
+      // raw "Unexpected token '<'" from blindly calling res.json() on HTML.
+      const isJson = (res.headers.get("content-type") || "").includes("application/json");
+      const data = isJson ? await res.json().catch(() => null) : null;
+      if (!res.ok || !data) {
+        throw new Error(
+          data?.error ||
+            (res.status === 504 || res.status === 408
+              ? "The server ran out of time watching this one — try a shorter video."
+              : `The server returned an unexpected response (${res.status}). Try again, or a shorter video.`),
+        );
+      }
       stopAnim();
       setFrame(1980);
       setNotes(data as Notes);
@@ -180,6 +346,18 @@ export default function Home() {
         {phase === "done" && notes && (
           <div ref={resultsRef}>
             <article className="mx-auto max-w-[760px] animate-[fadeup_.7s_ease] pb-24 pt-2">
+              {/* Reserves the inline space (kept transparent so it's invisible dark background
+                  when the player has docked to the corner — no layout jump, no empty box). */}
+              <div ref={slotRef} className="mb-9 aspect-video w-full" />
+              <div
+                ref={playerHostRef}
+                className={`fixed left-0 top-0 z-40 w-0 aspect-video overflow-hidden rounded-xl border bg-black [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:h-full [&_iframe]:w-full ${
+                  mini
+                    ? "border-hot/60 shadow-[0_18px_50px_rgba(0,0,0,.7)]"
+                    : "border-hair shadow-[0_16px_40px_rgba(0,0,0,.55)]"
+                }`}
+              />
+
               <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-3 border-t border-hair pt-9">
                 <h2 className="font-display text-[clamp(30px,4vw,52px)] uppercase leading-[.95] tracking-[.01em]">
                   {notes.title}
@@ -197,19 +375,8 @@ export default function Home() {
                   <Label>Key points</Label>
                   <ul>
                     {notes.keyPoints.map((k, i) => (
-                      <Bullet key={i}>{k}</Bullet>
-                    ))}
-                  </ul>
-                </>
-              )}
-
-              {notes.visuals.length > 0 && (
-                <>
-                  <Label>Shown on screen</Label>
-                  <ul>
-                    {notes.visuals.map((v, i) => (
-                      <Bullet key={i} eye>
-                        {v}
+                      <Bullet key={i} t={k.t} onSeek={seek}>
+                        {k.text}
                       </Bullet>
                     ))}
                   </ul>
@@ -259,8 +426,12 @@ export default function Home() {
           <div className="viewer-shadow relative aspect-video w-[min(560px,82vw)] overflow-hidden rounded-[10px] border border-[#2a2a2e] bg-black">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={thumb(id, "hqdefault.jpg")}
+              key={scan}
+              src={thumb(id, SCAN[scan])}
               alt=""
+              onError={(e) => {
+                e.currentTarget.src = thumb(id, "hqdefault.jpg");
+              }}
               className="h-full w-full animate-frameflick object-cover opacity-50 contrast-[1.1]"
             />
             <div className="scanline absolute left-0 right-0 h-0.5 animate-scan" />
@@ -303,16 +474,27 @@ function Label({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Bullet({ children, eye }: { children: React.ReactNode; eye?: boolean }) {
+function Bullet({
+  children,
+  t,
+  onSeek,
+}: {
+  children: React.ReactNode;
+  t?: number;
+  onSeek?: (t: number) => void;
+}) {
   return (
     <li className="relative pb-[18px] pl-[26px] text-lg leading-[1.62] text-ink">
-      <span
-        className={
-          eye
-            ? "absolute left-0.5 top-2.5 h-[9px] w-[9px] rounded-full border-[1.5px] border-amber"
-            : "absolute left-0.5 top-[11px] h-[7px] w-[7px] rounded-[2px] bg-hot"
-        }
-      />
+      <span className="absolute left-0.5 top-[11px] h-[7px] w-[7px] rounded-[2px] bg-hot" />
+      {typeof t === "number" && onSeek && (
+        <button
+          onClick={() => onSeek(t)}
+          title="Jump to this moment"
+          className="mr-2 inline-block translate-y-[-1px] cursor-pointer rounded border border-hair px-1.5 py-px align-middle font-mono text-[12px] tabular-nums text-amber transition hover:border-hot hover:text-hot"
+        >
+          {fmtTime(t)}
+        </button>
+      )}
       {children}
     </li>
   );
@@ -324,8 +506,14 @@ function Corner({ cls }: { cls: string }) {
 
 function toMarkdown(n: Notes): string {
   const lines = [`# ${n.title}`, "", `> Watched by ${n.model} — ${n.source}`, "", "## TL;DR", n.tldr];
-  if (n.keyPoints.length) lines.push("", "## Key points", ...n.keyPoints.map((k) => `- ${k}`));
-  if (n.visuals.length) lines.push("", "## Shown on screen", ...n.visuals.map((v) => `- ${v}`));
+  if (n.keyPoints.length)
+    lines.push(
+      "",
+      "## Key points",
+      ...n.keyPoints.map((k) =>
+        typeof k.t === "number" ? `- [${fmtTime(k.t)}](${videoAt(n.source, k.t)}) ${k.text}` : `- ${k.text}`,
+      ),
+    );
   if (n.tags.length) lines.push("", `Tags: ${n.tags.join(", ")}`);
   return lines.join("\n");
 }

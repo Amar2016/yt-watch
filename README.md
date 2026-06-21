@@ -7,10 +7,12 @@ Not a transcript dump. Most "summarize a YouTube video" tools just scrape the ca
 It runs entirely on your own machine with your own free API key. Nothing is hosted, nothing is logged, your key never leaves your computer.
 
 ```
-┌─ paste url ─────────────────────────────┐   →   TL;DR + key points + "shown on screen" + tags
+┌─ paste url ─────────────────────────────┐   →   TL;DR + timestamped key points + tags
 │ youtube.com/watch?v=…           [ ▶ ]   │       (readable notes, copy as Markdown)
 └─────────────────────────────────────────┘
 ```
+
+Every key point is **timestamped** — click one to jump straight to that moment in an embedded player and rewatch without leaving the page. The player follows you as you scroll, docking to a corner so the notes stay readable.
 
 ---
 
@@ -81,7 +83,7 @@ browser  →  /api/watch (your localhost)  →  Gemini API  →  notes
 
 1. The page sends the URL to a small API route running on your own machine.
 2. That route reads your key from `.env` (server-side — the key is never exposed to the browser) and calls Gemini with the YouTube URL as a `fileData` part.
-3. Gemini watches the video (audio + visuals, 1 fps), returns structured notes, and the page renders them.
+3. Gemini watches the video (audio + visuals, 1 fps) and returns structured notes — each key point tagged with the timestamp where it appears. The page renders them next to an embedded player you can seek by clicking any timestamp.
 
 Because the API route runs locally, **your key never touches the internet except to talk to Google.** No proxy, no server of mine, no telemetry.
 
@@ -98,7 +100,7 @@ Use `default` resolution for visually dense videos (fast code demos, packed slid
 
 ## Why local-only (and not a hosted site)
 
-A hosted version would mean either baking in *my* API key (I'd pay for everyone's usage) or proxying *your* key through my server (you'd have to trust me with it). Local-only sidesteps both: it's your key, your machine, your cost, fully auditable. The whole thing is ~200 lines — clone it and read it.
+A hosted version would mean either baking in *my* API key (I'd pay for everyone's usage) or proxying *your* key through my server (you'd have to trust me with it). Local-only sidesteps both: it's your key, your machine, your cost, fully auditable. The engine is ~130 lines; the rest is one page and a tiny API route — clone it and read it.
 
 ## Tech
 
@@ -106,6 +108,6 @@ Next.js (App Router) · TypeScript · Tailwind CSS. No database, no auth, no tra
 
 ---
 
-Built by [Amar](https://github.com/Amar2016) while building [Kozzai](https://github.com/Amar2016) — a personal AI chief-of-staff — in public.
+Built by [Amar](https://github.com/Amar2016), in public.
 
 MIT licensed. See [LICENSE](./LICENSE).
