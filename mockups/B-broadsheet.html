@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>yt-watch — B · Broadsheet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,500&family=Archivo+Black&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root{ --paper:#F8F5EC; --ink:#15120D; --mut:#6c6457; --ink2:#D7341C; --hair:#1a1712; --rule:#d8d0bf; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--paper);color:var(--ink);font-family:"Newsreader",Georgia,serif;font-size:17px;line-height:1.5}
+  .bleed{padding:0 clamp(20px,4vw,72px)}
+  /* masthead */
+  .mast{border-bottom:4px solid var(--ink);padding:18px clamp(20px,4vw,72px) 14px;display:flex;align-items:flex-end;justify-content:space-between;gap:20px}
+  .mast h1{font-family:"Archivo Black",sans-serif;font-size:clamp(40px,7vw,92px);letter-spacing:-.02em;line-height:.85;text-transform:uppercase}
+  .mast h1 i{font-style:normal;color:var(--ink2)}
+  .mast .dl{font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);text-align:right;line-height:1.7;padding-bottom:6px}
+  .strap{border-bottom:1px solid var(--ink);padding:7px clamp(20px,4vw,72px);font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;display:flex;justify-content:space-between;color:var(--ink)}
+  /* hero grid */
+  .lede{display:grid;grid-template-columns:2.4fr 1fr;gap:0;border-bottom:2px solid var(--ink)}
+  .lede .head{padding:34px 36px 30px 0;border-right:1px solid var(--rule)}
+  .kick{font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink2);margin-bottom:14px}
+  .lede h2{font-family:"Fraunces",serif;font-weight:600;font-size:clamp(38px,5.6vw,76px);line-height:.98;letter-spacing:-.02em}
+  .lede h2 em{font-style:italic;color:var(--ink2)}
+  .deck{font-size:19px;color:#3a352c;margin-top:18px;max-width:40ch;font-style:italic}
+  .lede .ad{padding:34px 0 30px 30px;display:flex;flex-direction:column;justify-content:center}
+  .ad .lab{font-family:"JetBrains Mono",monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin-bottom:10px}
+  .adbox{border:2px solid var(--ink);background:#fff;padding:10px}
+  .adbox input{width:100%;border:0;font-family:"JetBrains Mono",monospace;font-size:12px;padding:6px;outline:none;background:none}
+  .go{margin-top:8px;width:100%;background:var(--ink2);color:#fff;border:0;padding:11px;font-family:"Archivo Black",sans-serif;font-size:13px;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
+  .fine{font-family:"JetBrains Mono",monospace;font-size:10px;color:var(--mut);margin-top:12px;line-height:1.6}
+  .fine b{color:var(--ink)}
+  /* body columns */
+  .article{padding:30px 0 70px}
+  .byline{font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);border-bottom:1px solid var(--rule);padding-bottom:12px;margin-bottom:22px;display:flex;gap:18px;flex-wrap:wrap}
+  .byline b{color:var(--ink2)}
+  .cols{columns:3;column-gap:40px;column-rule:1px solid var(--rule)}
+  .cols h3{font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);margin:0 0 8px;break-after:avoid}
+  .cols p{margin:0 0 16px;break-inside:avoid}
+  .num{break-inside:avoid;margin:0 0 18px;padding-left:52px;position:relative;min-height:40px}
+  .num .n{position:absolute;left:0;top:-6px;font-family:"Fraunces",serif;font-weight:700;font-size:44px;color:var(--ink2);line-height:1}
+  .num b{display:block;font-weight:600}
+  .drop::first-letter{font-family:"Fraunces",serif;font-weight:700;font-size:58px;float:left;line-height:.8;padding:4px 10px 0 0;color:var(--ink)}
+  .tags{margin-top:8px;border-top:1px solid var(--rule);padding-top:14px;font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--mut)}
+  .tags b{color:var(--ink)}
+</style></head>
+<body>
+  <div class="mast">
+    <h1>The <i>Watch</i></h1>
+    <div class="dl">No. 001 · Today's Edition<br>Powered by Gemini 2.5<br>Bring Your Own Key</div>
+  </div>
+  <div class="strap"><span>AI watches the video — you read the paper</span><span>Audio + Visual · ≈6¢ · Free Tier $0</span></div>
+
+  <div class="bleed">
+    <section class="lede">
+      <div class="head">
+        <div class="kick">Filed in 31 seconds · gemini-2.5-flash</div>
+        <h2>It watched the<br>whole thing.<br><em>You just read this.</em></h2>
+        <p class="deck">Paste a link. The machine sits through the slides, the demos and the code, then files the story.</p>
+      </div>
+      <div class="ad">
+        <div class="lab">▣ Submit a video</div>
+        <div class="adbox">
+          <input value="youtube.com/watch?v=DTCyvo6cC54" spellcheck="false"/>
+          <button class="go">Watch it ▸</button>
+        </div>
+        <div class="fine">↳ runs on <b>your own</b> free Gemini key. Stored in your browser, never our servers. Public videos.</div>
+      </div>
+    </section>
+
+    <article class="article">
+      <div class="byline"><span>FEATURE — <b>5 Levels of an AI Second Brain</b></span><span>33 min watched</span><span>audio + on-screen visuals</span></div>
+      <div class="cols">
+        <h3>The Lead</h3>
+        <p class="drop">Five levels of building an AI second brain, from plain folders all the way to autonomous, always-on systems. The twist: the right level is not the most complex one. It is decided by the questions you actually want to ask your own data.</p>
+        <h3>The Points</h3>
+        <div class="num"><span class="n">1</span><b>Save and find.</b>That's the whole job. The metric is how easily you get the data back out.</div>
+        <div class="num"><span class="n">2</span><b>Folder + CLAUDE.md.</b>A router file. Exact-word search, no terminal, free.</div>
+        <div class="num"><span class="n">3</span><b>Semantic search.</b>A vector DB finds by meaning, not keywords.</div>
+        <div class="num"><span class="n">4</span><b>Knowledge graph.</b>Relationship chains. Skip unless you need CRM-style queries.</div>
+        <div class="num"><span class="n">5</span><b>Always-on brain.</b>Syncs and refreshes memory on its own.</div>
+        <h3>Caught On Camera</h3>
+        <p>Three graph views — sparse nodes, then clusters, then a dense interconnected map. A real VS Code project tree. The "Five levels = five questions" slide that frames the whole talk.</p>
+        <div class="tags">FILED UNDER — <b>ai-second-brain · knowledge-management · llm-architecture · vector-databases</b></div>
+      </div>
+    </article>
+  </div>
+</body></html>

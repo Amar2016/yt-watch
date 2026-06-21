@@ -1,0 +1,40 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  background-color: #0b0b0d;
+  color: #f4f1ea;
+  background-image: radial-gradient(900px 400px at 80% -5%, rgba(255, 74, 46, 0.1), transparent 60%);
+  overflow-x: hidden;
+}
+
+/* Effects that are awkward as Tailwind utilities live here. */
+.scanline {
+  background: linear-gradient(90deg, transparent, #ff4a2e, transparent);
+  box-shadow: 0 0 14px 2px rgba(255, 74, 46, 0.6);
+}
+.projector-beam {
+  background: conic-gradient(from 90deg at 50% 0, transparent 47%, rgba(255, 194, 75, 0.06) 50%, transparent 53%);
+}
+.film-grain {
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px);
+  mix-blend-mode: overlay;
+}
+.dot-glow {
+  box-shadow: 0 0 10px #ff4a2e;
+}
+.viewer-shadow {
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 74, 46, 0.18);
+}
+
+@keyframes fadeup {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
